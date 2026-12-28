@@ -3146,7 +3146,7 @@ function confirmStartGame() {
     settingsOpen = false; { let sm = document.getElementById('settings-modal'); if (sm) sm.classList.add('hidden'); }
     coreExplosion = null; sentinels = []; suBullets = []; xyOrbs = []; foxOrbs = []; sjOrbs = []; sjBolts = []; dxZones = []; viewZoom = 1; entities = []; skillEffects = []; attackEffects = []; damageTexts = []; projectiles = []; afterimages = []; florentFlowers = [];
 
-    MAP_SIZE = gameMode === '5v5' ? 6300 : (gameMode === '3v3' ? 3800 : 2600);
+    MAP_SIZE = gameMode === '5v5' ? 5000 : (gameMode === '3v3' ? 3800 : 2600);
     aiHeroes = [];
 
     if (gameMode === '5v5') { v5Setup(); }
@@ -4048,7 +4048,7 @@ class Minion extends Entity {
         }
     }
     onDeath(sourceTeam, attackerEntity) {
-        let baseGold = this.type === 'melee' ? Math.floor(Math.random() * 21) + 50 : Math.floor(Math.random() * 41) + 80;
+        let baseGold = this.caesar ? 260 : this.type === 'melee' ? Math.floor(Math.random() * 21) + 50 : Math.floor(Math.random() * 41) + 80;
         let baseExp = this.type === 'melee' ? 10 : 15;
 
         // 兵線金錢：死前有打到的英雄平分，尾刀者×1.2
@@ -10732,6 +10732,12 @@ function updateStatusBuffBar() {
     if (!bar || !player) return;
 
     let items = [];
+    if (gameMode === '5v5' && V5 && player) {   // 凱撒／魔龍的 buff 與 debuff
+        const t = player.team, left = m => (m[t] || 0) - gameTimeSeconds;
+        if (left(V5.buff) > 0) items.push({ name: '魔龍之力（野怪額外真傷）', icon: '魔龍', timer: left(V5.buff), border: '#ef4444', color: '#fca5a5' });
+        if (left(V5.weak) > 0) items.push({ name: '史詩減傷（傷害-50%）', icon: '虛弱', timer: left(V5.weak), border: '#94a3b8', color: '#cbd5e1' });
+        if (V5.caesar[t] > 0) items.push({ name: `凱撒之力（還有 ${V5.caesar[t]} 波）`, icon: '凱撒', timer: Math.max(0.1, V5.next - gameTimeSeconds + (V5.caesar[t] - 1) * 30), border: '#a855f7', color: '#d8b4fe' });
+    }
 
     if (player.isReviving) {
         items.push({ name: '復活中', icon: '涅槃', timer: Math.max(0, player.statusDuration || 0), border: '#ffd700', color: '#ffd700' });
@@ -12223,7 +12229,7 @@ async function openSettings() {
     const g = globalStats || { matches: 0, banMatches: 0, heroes: {} };
     const rows = Object.keys(HERO_DB).map(k => { const h = g.heroes[k] || { games: 0, wins: 0, bans: 0 };
         return [HERO_DB[k].name, pct(h.wins, h.games), `${pct(h.games, g.matches)}（${h.games}）`, pct(h.bans, g.banMatches)]; });
-    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.5）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
+    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.6）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
         <p style="text-align:center">${session ? '<button id="acc-change" style="padding:8px 16px">修改密碼</button> ' : ''}<button id="acc-auth" style="padding:8px 30px">${session ? '登出' : '登入'}</button></p>`);
     document.getElementById('acc-mine').onclick = () => {
         openStats('myStats', '我的勝率');
@@ -12303,7 +12309,7 @@ function showError(e) {
         box.onclick = () => box.remove();
         document.body.appendChild(box);
     }
-    box.textContent = '出錯了（版本 1.4.5），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
+    box.textContent = '出錯了（版本 1.4.6），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
 }
 window.addEventListener('error', ev => showError(ev.error || ev.message));
 const rawLoop = gameLoop;
@@ -12353,7 +12359,7 @@ var testZoom = 1, pinchDist = 0;
 <script>
 // ===== 更新公告（只保留最新一版；版本每次 +0.0.1，1.0.9 的下一版是 1.1.0）=====
 const CHANGELOG = [   // 只放最新版本
-    ['版本 1.4.5　2026/12/25', ['新增 5v5 測試模式（全 AI）']]
+    ['版本 1.4.6　2026/12/25', ['5v5 地圖縮小', '凱撒小兵改為紫色、每隻 260 金', '凱撒與魔龍的 buff／debuff 顯示在狀態欄', 'AI 會繞路，修正卡在路邊或龍池']]
 ];
 addBtn(document.getElementById('menu-screen'), '📢 更新公告', () => openBox('<h3>更新公告</h3>' +
     CHANGELOG.map(([time, list]) => `<h4>${time}</h4><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`).join('')),
@@ -12549,6 +12555,10 @@ function zaDraw() {
     zaFx = zaFx.filter(f => (f.t += 1 / 60) < f.dur);
     const now = performance.now() / 1000;
     const ring = (r, a0, len, color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, r, a0, a0 + len); ctx.stroke(); };
+    if (is5()) entities.forEach(m => { if (!m.caesar || !m.alive || (camOverride && m.team !== player.team && !isVisibleToTeam(m, player.team))) return;
+        const R = m.radius + 9; ctx.fillStyle = m.team === 'blue' ? '#6d28d9' : '#be185d'; ctx.beginPath(); ctx.arc(m.x, m.y, R, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
+        ctx.fillStyle = '#fde047'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('凱', m.x, m.y + 7);
+        ctx.fillStyle = '#111'; ctx.fillRect(m.x - 30, m.y - R - 12, 60, 7); ctx.fillStyle = '#22c55e'; ctx.fillRect(m.x - 30, m.y - R - 12, 60 * Math.max(0, m.hp / m.maxHp), 7); });
     ctx.save(); ctx.lineCap = 'round';
     const dg = activeSkillDrag, aiming = dg && player && player.heroKey === 'yingren' && dg.skillId === 3 && dg.type === 'position';
     if (aiming) { if (!yhCam) yhCam = {}; yhCam.x = player.x + dg.dirX * (dg.currentDist || 0); yhCam.y = player.y + dg.dirY * (dg.currentDist || 0); camOverride = yhCam; }
@@ -12929,7 +12939,11 @@ function v5Near(x, y, radius) {   // 回傳最近的可走位置（本來就在�
     }
     return { x: best.x, y: best.y };
 }
-const v5Walk = (a, b) => [0.2, 0.4, 0.6, 0.8].every(t => { const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, c = v5Near(x, y, 0); return c.x === x && c.y === y; });   // 兩點之間沒有牆
+const v5Walk = (a, b) => {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 70);
+    for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, c = v5Near(x, y, 20); if (c.x !== x || c.y !== y) return false; }
+    return true;
+};   // 兩點之間沒有牆
 const v5Len = p => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
 function v5Proj(p, x, y) {   // 最近點：s = 沿路距離，d = 離路距離
     let best = { d: 1e9, s: 0 }, acc = 0;
@@ -12940,7 +12954,27 @@ function v5Proj(p, x, y) {   // 最近點：s = 沿路距離，d = 離路距離
 function v5At(p, s) {
     for (let i = 1; i < p.length; i++) { const u = p[i - 1], v = p[i], L = Math.hypot(v.x - u.x, v.y - u.y); if (s <= L || i === p.length - 1) { const t = Math.max(0, Math.min(1, s / L)); return { x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t }; } s -= L; }
 }
-function v5Step(e, goal, speed) { const g = Math.atan2(goal.y - e.y, goal.x - e.x), c = clampPosition(e.x + Math.cos(g) * speed, e.y + Math.sin(g) * speed, e.radius); e.x = c.x; e.y = c.y; }
+function v5Path(a, b) {   // 在 100×100 的格子上找路，回傳下一個要走向的點
+    const C = 100, N = Math.ceil(MAP_SIZE / C), id = (x, y) => y * N + x, at = i => ({ x: (i % N) * C + 50, y: Math.floor(i / N) * C + 50 });
+    if (!V5.grid) { V5.grid = []; for (let i = 0; i < N * N; i++) { const q = at(i), c = v5Near(q.x, q.y, 30); V5.grid[i] = c.x === q.x && c.y === q.y; } }
+    const near = q => { let best = -1, bd = 1e9; V5.grid.forEach((ok, i) => { if (!ok) return; const c = at(i), d = (c.x - q.x) ** 2 + (c.y - q.y) ** 2; if (d < bd) { bd = d; best = i; } }); return best; };
+    const from = near(a), to = near(b), prev = new Int32Array(N * N).fill(-1), queue = [to]; prev[to] = to;   // 從終點往回找
+    for (let h = 0; h < queue.length && prev[from] < 0; h++) { const u = queue[h], x = u % N, y = Math.floor(u / N);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy, v = id(nx, ny); if (nx < 0 || ny < 0 || nx >= N || ny >= N || prev[v] >= 0 || !V5.grid[v]) continue; prev[v] = u; queue.push(v); } }
+    if (prev[from] < 0) return b;
+    let u = from, way = at(from);
+    for (let i = 0; i < 10 && u !== to; i++) { u = prev[u]; if (i && !v5Walk(a, at(u)) && Math.hypot(way.x - a.x, way.y - a.y) > 80) break; way = at(u); }   // 下一點至少 80 遠，才不會原地不動
+    return way;
+}
+function v5Step(e, goal, speed) {
+    if (!v5Walk(e, goal) || e.v5Jam > gameTimeSeconds) {   // 直走會撞牆就繞路（每 0.5 秒重算一次）
+        if (!e.v5p || gameTimeSeconds - e.v5p.t > 0.5 || Math.hypot(e.v5p.x - e.x, e.v5p.y - e.y) < 30) e.v5p = Object.assign(v5Path(e, goal), { t: gameTimeSeconds });
+        goal = e.v5p;
+    }
+    const g = Math.atan2(goal.y - e.y, goal.x - e.x), c = clampPosition(e.x + Math.cos(g) * speed, e.y + Math.sin(g) * speed, e.radius);
+    if (Math.hypot(c.x - e.x, c.y - e.y) < speed * 0.3) { e.v5Jam = gameTimeSeconds + 1.5; e.v5p = null; }   // 被牆頂住：改走繞路
+    e.x = c.x; e.y = c.y;
+}
 const v5Clamp = clampPosition;
 clampPosition = function (x, y, radius = 26) {
     if (!is5() || !V5) return v5Clamp(x, y, radius);
@@ -12969,7 +13003,7 @@ function v5Setup() {
     [blueCore, redCore].forEach(c => { c.maxHp = c.hp = 40000; });
     const list = [blueCore, redCore];
     Object.entries(V5.lanes).forEach(([name, p]) => { V5.towers[name] = {}; const len = v5Len(p), mid = name === 'mid';
-        ['blue', 'red'].forEach(t => { V5.towers[name][t] = (mid ? [3000, 2000, 900] : [3900, 2500, 1100]).map((d, i) => {
+        ['blue', 'red'].forEach(t => { V5.towers[name][t] = (mid ? [2280, 1520, 700] : [2960, 1900, 850]).map((d, i) => {
             const q = v5At(p, t === 'blue' ? d : len - d), tw = new Building(q.x, q.y, t, 'tower'); tw.maxHp = tw.hp = [20000, 25000, 30000][i]; list.push(tw); return tw; }); }); });
     if (!blueTower) { blueTower = V5.towers.mid.blue[0]; redTower = V5.towers.mid.red[0]; }
     blueTower = V5.towers.mid.blue[0]; redTower = V5.towers.mid.red[0];
@@ -13035,14 +13069,12 @@ Hero.prototype.runAi = function (speed) {
     const hp = this.hp / this.maxHp, blue = this.team === 'blue';
     if (hp < 0.3) this.v5Home = true; else if (hp > 0.9) this.v5Home = false;
     const lane = this.lane === 'jg' ? ['top', 'mid', 'bot'][Math.floor(gameTimeSeconds / 60 + (blue ? 0 : 1)) % 3] : this.lane, p = V5.lanes[lane];
-    if (!this.v5Home && entities.some(e => e.alive && e.team !== this.team && !e.suStealth && e.type !== 'fountain' && Math.hypot(e.x - this.x, e.y - this.y) < 500 && v5Walk(this, e))) return v5Ai.apply(this, arguments);
-    if (this.lane === 'jg' && !this.v5Home && v5Proj(p, this.x, this.y).d > 260) {   // 換路：先到自己這路的河口，再沿河道走過去
-        const cross = { top: V5.river[0], mid: { x: MAP_SIZE / 2, y: MAP_SIZE / 2 }, bot: V5.river[1] };
-        if (v5Proj(V5.river, this.x, this.y).d < 200) return v5Step(this, cross[lane], speed);
-        const near = ['top', 'mid', 'bot'].sort((m, n) => v5Proj(V5.lanes[m], this.x, this.y).d - v5Proj(V5.lanes[n], this.x, this.y).d)[0], q = V5.lanes[near];
-        const here = v5Proj(q, this.x, this.y).s, there = v5Proj(q, cross[near].x, cross[near].y).s;
-        return v5Step(this, v5At(q, here + Math.sign(there - here) * Math.min(220, Math.abs(there - here))), speed);
+    if (gameTimeSeconds - (this.v5t || 0) > 1) {   // 一秒幾乎沒移動又沒在打人＝卡住，改走繞路 2 秒
+        const moved = Math.hypot(this.x - (this.v5x || 0), this.y - (this.v5y || 0)); this.v5t = gameTimeSeconds; this.v5x = this.x; this.v5y = this.y;
+        const fighting = entities.some(e => e.alive && e.team !== this.team && e.type !== 'fountain' && Math.hypot(e.x - this.x, e.y - this.y) < this.range + e.radius + 60);
+        if (moved < 30 && !fighting && this.hp < this.maxHp * 0.99) this.v5Free = gameTimeSeconds + 2; else if (moved < 30 && !fighting) this.v5Free = gameTimeSeconds + 2;
     }
+    if (!this.v5Home && !(this.v5Free > gameTimeSeconds) && entities.some(e => e.alive && e.team !== this.team && !e.suStealth && e.type !== 'fountain' && Math.hypot(e.x - this.x, e.y - this.y) < 500 && v5Walk(this, e))) return v5Ai.apply(this, arguments);
     const at = v5Proj(p, this.x, this.y), len = v5Len(p);
     let s = at.s + (blue !== !!this.v5Home ? 220 : -220);
     const tw = V5.towers[lane][blue ? 'red' : 'blue'].find(t => t.alive);
