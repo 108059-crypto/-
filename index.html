@@ -632,6 +632,7 @@
                 <div class="mode-pick-btn" data-pick="3v3">3v3</div>
                 <div class="mode-pick-btn" data-pick="test1v1" style="border-color:#22c55e; color:#86efac;">🧪 測試 1v1（全 AI）</div>
                 <div class="mode-pick-btn" data-pick="test3v3" style="border-color:#22c55e; color:#86efac;">🧪 測試 3v3（全 AI）</div>
+                <div class="mode-pick-btn" data-pick="test5v5" style="border-color:#22c55e; color:#86efac;">🧪 測試 5v5（全 AI）</div>
             </div>
         </div>
     </div>
@@ -753,6 +754,8 @@
                 <div style="margin: 4px 0 10px;">
                     <div style="font-size:0.85rem; color:#f3c654; font-weight:bold; margin-bottom:6px;">視野靈敏度：<span id="view-mul-label">1.0</span> 倍（0.5～5）</div>
                     <input type="range" id="view-mul-slider" min="0.5" max="5" step="0.1" value="1" style="width:100%;">
+                    <div style="font-size:0.85rem; color:#f3c654; font-weight:bold; margin:8px 0 6px;">鏡頭遠近：<span id="cam-zoom-label">1.0</span> 倍（大＝拉近）</div>
+                    <input type="range" id="cam-zoom-slider" min="0.6" max="1.8" step="0.05" value="1" style="width:100%;">
                 </div>
                 <div style="margin: 4px 0 10px;">
                     <div style="font-size:0.85rem; color:#f3c654; font-weight:bold; margin-bottom:6px;">普攻優先攻擊的目標</div>
@@ -986,7 +989,7 @@ function updateRankedRecordUI() {
 }
 
 function getViewMul() { const v = parseFloat(currentUserData && currentUserData.viewSens); return (v >= 0.5 && v <= 5) ? v : 1; }
-function refreshViewMulUI() { const sl = document.getElementById('view-mul-slider'), lb = document.getElementById('view-mul-label'); if (sl) sl.value = getViewMul(); if (lb) lb.innerText = getViewMul().toFixed(1); }
+function refreshViewMulUI() { const cz = document.getElementById('cam-zoom-slider'); if (cz) { cz.value = currentUserData.camZoom || 1; document.getElementById('cam-zoom-label').innerText = (+cz.value).toFixed(2); } const sl = document.getElementById('view-mul-slider'), lb = document.getElementById('view-mul-label'); if (sl) sl.value = getViewMul(); if (lb) lb.innerText = getViewMul().toFixed(1); }
 function getAtkPref() { return (currentUserData && currentUserData.atkTargetPref) || 'nearest'; }
 function refreshAtkPrefUI() { document.querySelectorAll('#atk-pref-grid .ai-diff-btn').forEach(b => b.classList.toggle('active', b.dataset.pref === getAtkPref())); }
 function saveUserData() { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(currentUserData)); }
@@ -1067,6 +1070,7 @@ window.addEventListener('DOMContentLoaded', () => {
     buildHeroSelectGrid();
     document.querySelectorAll('#atk-pref-grid .ai-diff-btn').forEach(b => bindClickElement(b, () => { currentUserData.atkTargetPref = b.dataset.pref; saveUserData(); refreshAtkPrefUI(); }));
     refreshAtkPrefUI();
+    { const cz = document.getElementById('cam-zoom-slider'); if (cz) cz.addEventListener('input', () => { currentUserData.camZoom = parseFloat(cz.value); saveUserData(); refreshViewMulUI(); }); }
     { const sl = document.getElementById('view-mul-slider'); if (sl) sl.addEventListener('input', () => { currentUserData.viewSens = parseFloat(sl.value); saveUserData(); refreshViewMulUI(); }); refreshViewMulUI(); }
     bindClick('btn-mode-select', () => document.getElementById('mode-modal').classList.remove('hidden'));
     bindClick('btn-mode-close', () => document.getElementById('mode-modal').classList.add('hidden'));
@@ -1075,7 +1079,8 @@ window.addEventListener('DOMContentLoaded', () => {
         const k = btn.dataset.pick;
         if (k === 'ranked') openRankScreen('enter');
         else if (k === '1v1' || k === '3v3') { gameMode = k; openHeroPick(); }
-        else openTestPick(k === 'test3v3' ? '3v3' : '1v1');
+        else if (k === '5v5') { gameMode = k; openHeroPick(); }
+        else openTestPick(k === 'test5v5' ? '5v5' : k === 'test3v3' ? '3v3' : '1v1');
     }));
     bindClick('btn-start-match', () => openHeroPick());
     bindClick('btn-mode-ranked', () => openRankScreen('enter'));
@@ -1089,7 +1094,7 @@ window.addEventListener('DOMContentLoaded', () => {
     bindClick('btn-test-random', () => { if (!testPick) return; const free = Object.keys(HERO_DB).filter(k => !testPickTaken().has(k)); if (!free.length) return; selectedHeroKey = free[Math.floor(Math.random() * free.length)]; testPickConfirm(); });
     bindClick('btn-test-random-all', () => {
         if (!testPick) return;
-        const n = testPick.mode === '3v3' ? 3 : 1;
+        const n = ({ '5v5': 5, '3v3': 3 }[testPick.mode] || 1);
         const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
         const keys = Object.keys(HERO_DB);
         const freeBlue = shuf(keys.filter(k => !testPick.blue.includes(k))), freeRed = shuf(keys.filter(k => !testPick.red.includes(k)));   // 兩隊各自抽，可以抽到同一隻
@@ -2712,11 +2717,11 @@ function openTestPick(mode) {
 }
 function testPickTaken() {   // 同一隊不能重複選；藍方和紅方可以選同一隻英雄
     if (!testPick) return new Set();
-    const n = testPick.mode === '3v3' ? 3 : 1;
+    const n = ({ '5v5': 5, '3v3': 3 }[testPick.mode] || 1);
     return new Set(testPick.blue.length < n ? testPick.blue : testPick.red);
 }
 function updateTestPickUI() {
-    const n = testPick.mode === '3v3' ? 3 : 1;
+    const n = ({ '5v5': 5, '3v3': 3 }[testPick.mode] || 1);
     const taken = testPickTaken();
     if (taken.has(selectedHeroKey)) { const free = Object.keys(HERO_DB).find(k => !taken.has(k)); if (free) selectedHeroKey = free; }
     buildHeroSelectGrid();
@@ -2731,7 +2736,7 @@ function updateTestPickUI() {
     document.getElementById('test-pick-info').innerHTML = `<b style="color:#86efac;">🧪 測試${testPick.mode}（全 AI）</b><br>藍方（${testPick.blue.length}/${n}）：${names(testPick.blue)}<br>紅方（${testPick.red.length}/${n}）：${names(testPick.red)}<br><span style="color:#94a3b8; font-size:0.8rem;">先選藍方，選完換紅方；同一隊不能重複，雙方可以選同一隻英雄。</span>`;
 }
 function testPickConfirm() {
-    const n = testPick.mode === '3v3' ? 3 : 1;
+    const n = ({ '5v5': 5, '3v3': 3 }[testPick.mode] || 1);
     if (testPickTaken().has(selectedHeroKey)) return;
     (testPick.blue.length < n ? testPick.blue : testPick.red).push(selectedHeroKey);
     if (testPick.blue.length >= n && testPick.red.length >= n) { testMode = true; confirmStartGame(); return; }
@@ -11488,7 +11493,7 @@ function gameLoopCore() {
     ctx.fillStyle = '#070d14';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    viewZoomTarget = testMode ? testZoom : 1;   // 測試模式可雙指縮放
+    viewZoomTarget = testMode ? testZoom : (currentUserData.camZoom || 1);   // 測試模式可雙指縮放
     if (player && player.heroKey === 'su' && activeSkillDrag && activeSkillDrag.charge) {
         let rngNow = 200 + 400 * Math.min(1, (performance.now() - activeSkillDrag.startT) / 2000);
         viewZoomTarget = Math.max(0.4, Math.min(1, (canvas.width * 0.5) / (rngNow + 200))) ;   // 蓄力時視野拉遠：可看到最大範圍外再多 200
@@ -12218,7 +12223,7 @@ async function openSettings() {
     const g = globalStats || { matches: 0, banMatches: 0, heroes: {} };
     const rows = Object.keys(HERO_DB).map(k => { const h = g.heroes[k] || { games: 0, wins: 0, bans: 0 };
         return [HERO_DB[k].name, pct(h.wins, h.games), `${pct(h.games, g.matches)}（${h.games}）`, pct(h.bans, g.banMatches)]; });
-    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.3）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
+    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.5）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
         <p style="text-align:center">${session ? '<button id="acc-change" style="padding:8px 16px">修改密碼</button> ' : ''}<button id="acc-auth" style="padding:8px 30px">${session ? '登出' : '登入'}</button></p>`);
     document.getElementById('acc-mine').onclick = () => {
         openStats('myStats', '我的勝率');
@@ -12298,7 +12303,7 @@ function showError(e) {
         box.onclick = () => box.remove();
         document.body.appendChild(box);
     }
-    box.textContent = '出錯了（版本 1.4.3），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
+    box.textContent = '出錯了（版本 1.4.5），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
 }
 window.addEventListener('error', ev => showError(ev.error || ev.message));
 const rawLoop = gameLoop;
@@ -12348,7 +12353,7 @@ var testZoom = 1, pinchDist = 0;
 <script>
 // ===== 更新公告（只保留最新一版；版本每次 +0.0.1，1.0.9 的下一版是 1.1.0）=====
 const CHANGELOG = [   // 只放最新版本
-    ['版本 1.4.3　2026/12/25', ['新增 5v5：三路、河道、牆壁、分路、凱撒與魔龍', '開場 23 秒內賣裝備全額退費']]
+    ['版本 1.4.5　2026/12/25', ['新增 5v5 測試模式（全 AI）']]
 ];
 addBtn(document.getElementById('menu-screen'), '📢 更新公告', () => openBox('<h3>更新公告</h3>' +
     CHANGELOG.map(([time, list]) => `<h4>${time}</h4><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`).join('')),
@@ -12905,12 +12910,26 @@ var V5 = null;
 const is5 = () => gameMode === '5v5';
 function v5Build() {
     const S = MAP_SIZE, a = { x: 450, y: S - 450 }, z = { x: S - 450, y: 450 };
-    V5 = { lanes: { mid: [a, z], top: [a, { x: 450, y: 450 }, z], bot: [a, { x: S - 450, y: S - 450 }, z] }, walls: [], towers: {}, next: 5, waves: 0, caesar: { blue: 0, red: 0 }, epic: {}, epicAt: { caesar: 120, dragon: 120 }, buff: {}, weak: {} };
-    for (let x = 330; x < S - 250; x += 430) for (let y = 330; y < S - 250; y += 430) {   // 野區牆
-        const near = Object.values(V5.lanes).some(p => v5Proj(p, x, y).d < 400) || Math.abs(x - y) / 1.414 < 390;
-        if (!near && Math.hypot(x - a.x, y - a.y) > 950 && Math.hypot(x - z.x, y - z.y) > 950) V5.walls.push({ x, y, r: 160 });
-    }
+    V5 = { lanes: { mid: [a, z], top: [a, { x: 450, y: 450 }, z], bot: [a, { x: S - 450, y: S - 450 }, z] }, towers: {}, next: 5, waves: 0, caesar: { blue: 0, red: 0 }, epic: {}, epicAt: { caesar: 120, dragon: 120 }, buff: {}, weak: {} };
+    V5.river = [{ x: 450, y: 450 }, { x: S - 450, y: S - 450 }];
+    V5.pits = { caesar: { x: Math.round(S * 0.33), y: Math.round(S * 0.28), r: 340 }, dragon: { x: Math.round(S * 0.67), y: Math.round(S * 0.72), r: 340 } };   // 照小地圖上兩隻龍的位置
+    // 可走的地方：[線段/圓心, 半寬]；其他全部是牆
+    V5.ground = [[V5.lanes.mid, 220], [V5.lanes.top, 220], [V5.lanes.bot, 220], [V5.river, 210], [[a], 700], [[z], 700], [[V5.pits.caesar], 340], [[V5.pits.dragon], 340]];
 }
+function v5Near(x, y, radius) {   // 回傳最近的可走位置（本來就在可走區域就原樣回傳）
+    let best = null;
+    for (const [p, w] of V5.ground) {
+        const lim = w - radius;
+        for (let i = 0; i < Math.max(1, p.length - 1); i++) {
+            const u = p[i], v = p[i + 1] || u, L = (v.x - u.x) ** 2 + (v.y - u.y) ** 2, t = L ? Math.max(0, Math.min(1, ((x - u.x) * (v.x - u.x) + (y - u.y) * (v.y - u.y)) / L)) : 0;
+            const cx = u.x + (v.x - u.x) * t, cy = u.y + (v.y - u.y) * t, d = Math.hypot(x - cx, y - cy);
+            if (d <= lim) return { x, y };
+            if (!best || d - lim < best.over) best = { over: d - lim, x: cx + (x - cx) * lim / d, y: cy + (y - cy) * lim / d };
+        }
+    }
+    return { x: best.x, y: best.y };
+}
+const v5Walk = (a, b) => [0.2, 0.4, 0.6, 0.8].every(t => { const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, c = v5Near(x, y, 0); return c.x === x && c.y === y; });   // 兩點之間沒有牆
 const v5Len = p => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
 function v5Proj(p, x, y) {   // 最近點：s = 沿路距離，d = 離路距離
     let best = { d: 1e9, s: 0 }, acc = 0;
@@ -12925,9 +12944,7 @@ function v5Step(e, goal, speed) { const g = Math.atan2(goal.y - e.y, goal.x - e.
 const v5Clamp = clampPosition;
 clampPosition = function (x, y, radius = 26) {
     if (!is5() || !V5) return v5Clamp(x, y, radius);
-    const m = radius + 40; x = Math.max(m, Math.min(MAP_SIZE - m, x)); y = Math.max(m, Math.min(MAP_SIZE - m, y));
-    V5.walls.forEach(w => { const d = Math.hypot(x - w.x, y - w.y), lim = w.r + radius; if (d < lim) { const k = lim / (d || 1); x = w.x + (d ? x - w.x : 1) * k; y = w.y + (y - w.y) * k; } });
-    return { x, y };
+    const m = radius + 40; return v5Near(Math.max(m, Math.min(MAP_SIZE - m, x)), Math.max(m, Math.min(MAP_SIZE - m, y)), radius);
 };
 const v5Dash = Hero.prototype.stepDash;   // 位移可以穿牆；停在牆裡就推到最近的牆邊
 Hero.prototype.stepDash = function () { v5Dash.apply(this, arguments); if (is5() && !this.isDashing) Object.assign(this, clampPosition(this.x, this.y, this.radius)); };
@@ -12935,15 +12952,18 @@ Hero.prototype.stepDash = function () { v5Dash.apply(this, arguments); if (is5()
 function v5Setup() {
     v5Build();
     const need = [['mage'], ['shooter'], ['tank', 'warrior'], ['mage', 'tank'], ['assassin']], lane = ['mid', 'bot', 'top', 'bot', 'jg'];
-    const mine = Math.max(0, need.findIndex(r => r.includes(HERO_DB[selectedHeroKey].role)));
+    const mine = testMode ? -1 : Math.max(0, need.findIndex(r => r.includes(HERO_DB[selectedHeroKey].role)));
     const team = side => { const used = []; return need.map((roles, i) => {
         if (side === 'blue' && i === mine) return selectedHeroKey;
         const pool = Object.keys(HERO_DB).filter(k => roles.includes(HERO_DB[k].role) && !used.includes(k) && !(side === 'blue' && k === selectedHeroKey));
         const k = pool[Math.floor(Math.random() * pool.length)]; used.push(k); return k; }); };
-    const make = side => team(side).map((k, i) => { const sp = spawnPos(side, i % 3), me = side === 'blue' && i === mine;
+    const order = keys => {   // 測試模式：照選的 5 隻依定位排進 中／射／上／輔／野
+        const left = keys.slice(); return need.map(roles => { const i = left.findIndex(k => roles.includes(HERO_DB[k].role)); return i < 0 ? null : left.splice(i, 1)[0]; }).map(k => k || left.shift()); };
+    const make = side => (testMode ? order(testPick[side]) : team(side)).map((k, i) => { const sp = spawnPos(side, i % 3), me = side === 'blue' && i === mine;
         const h = new Hero(sp.x + (i > 2 ? 40 : 0), sp.y, side, k, me, 1.0); h.lane = lane[i]; if (me) player = h; return h; });
     const blue = make('blue'), red = make('red');
-    aiHeroes = blue.concat(red).filter(h => h !== player); aiHero = red[0]; aiHeroes.forEach(h => runAiShopping(h));
+    if (testMode) player = blue[0];
+    aiHeroes = testMode ? blue.concat(red) : blue.concat(red).filter(h => h !== player); aiHero = red[0]; aiHeroes.forEach(h => runAiShopping(h));
     const S = MAP_SIZE;
     blueCore = new Building(450, S - 450, 'blue', 'core'); redCore = new Building(S - 450, 450, 'red', 'core');
     [blueCore, redCore].forEach(c => { c.maxHp = c.hp = 40000; });
@@ -12955,6 +12975,7 @@ function v5Setup() {
     blueTower = V5.towers.mid.blue[0]; redTower = V5.towers.mid.red[0];
     ['blue', 'red'].forEach(t => list.push(new Building(fountainPos(t).x, fountainPos(t).y, t, 'fountain')));
     entities.push(...list, ...blue, ...red);
+    if (testMode) { testCam.x = MAP_SIZE / 2; testCam.y = MAP_SIZE / 2; camOverride = testCam; }
 }
 const v5Tower = Building.prototype.takeDamage;   // 4 分鐘前塔減傷 80%；每次最多 1000
 Building.prototype.takeDamage = function (dmg, ...rest) {
@@ -12970,7 +12991,7 @@ function v5Minion(lane, team, type, i, hp, caesar) {
     entities.push(m);
 }
 function v5Epic(kind) {
-    const S = MAP_SIZE, q = kind === 'caesar' ? 1350 : S - 1350, m = new Minion(q, q, 'neutral', 'melee');
+    const q = V5.pits[kind], m = new Minion(q.x, q.y, 'neutral', 'melee');
     m.epic = kind; m.radius = 70; m.maxHp = m.hp = 20000; V5.epic[kind] = m; entities.push(m);
     triggerAnnouncement(kind === 'caesar' ? '凱撒出現了！' : '魔龍出現了！');
 }
@@ -13013,8 +13034,15 @@ Hero.prototype.runAi = function (speed) {
     if (!is5() || !this.lane) return v5Ai.apply(this, arguments);
     const hp = this.hp / this.maxHp, blue = this.team === 'blue';
     if (hp < 0.3) this.v5Home = true; else if (hp > 0.9) this.v5Home = false;
-    const lane = this.lane === 'jg' ? ['top', 'mid', 'bot'][Math.floor(gameTimeSeconds / 40 + (blue ? 0 : 1)) % 3] : this.lane, p = V5.lanes[lane];
-    if (!this.v5Home && entities.some(e => e.alive && e.team !== this.team && !e.suStealth && e.type !== 'fountain' && Math.hypot(e.x - this.x, e.y - this.y) < 500)) return v5Ai.apply(this, arguments);
+    const lane = this.lane === 'jg' ? ['top', 'mid', 'bot'][Math.floor(gameTimeSeconds / 60 + (blue ? 0 : 1)) % 3] : this.lane, p = V5.lanes[lane];
+    if (!this.v5Home && entities.some(e => e.alive && e.team !== this.team && !e.suStealth && e.type !== 'fountain' && Math.hypot(e.x - this.x, e.y - this.y) < 500 && v5Walk(this, e))) return v5Ai.apply(this, arguments);
+    if (this.lane === 'jg' && !this.v5Home && v5Proj(p, this.x, this.y).d > 260) {   // 換路：先到自己這路的河口，再沿河道走過去
+        const cross = { top: V5.river[0], mid: { x: MAP_SIZE / 2, y: MAP_SIZE / 2 }, bot: V5.river[1] };
+        if (v5Proj(V5.river, this.x, this.y).d < 200) return v5Step(this, cross[lane], speed);
+        const near = ['top', 'mid', 'bot'].sort((m, n) => v5Proj(V5.lanes[m], this.x, this.y).d - v5Proj(V5.lanes[n], this.x, this.y).d)[0], q = V5.lanes[near];
+        const here = v5Proj(q, this.x, this.y).s, there = v5Proj(q, cross[near].x, cross[near].y).s;
+        return v5Step(this, v5At(q, here + Math.sign(there - here) * Math.min(220, Math.abs(there - here))), speed);
+    }
     const at = v5Proj(p, this.x, this.y), len = v5Len(p);
     let s = at.s + (blue !== !!this.v5Home ? 220 : -220);
     const tw = V5.towers[lane][blue ? 'red' : 'blue'].find(t => t.alive);
@@ -13022,20 +13050,22 @@ Hero.prototype.runAi = function (speed) {
     const goal = this.v5Home && (blue ? at.s < 250 : at.s > len - 250) ? fountainPos(this.team) : v5At(p, s);
     if (Math.hypot(goal.x - this.x, goal.y - this.y) > 30) v5Step(this, goal, speed);
 };
-function v5Draw() {   // 上下兩路、河道、牆
-    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const S = MAP_SIZE, path = p => { ctx.beginPath(); p.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q.x, q.y)); ctx.stroke(); };
-    ctx.strokeStyle = 'rgba(14,116,144,0.55)'; ctx.lineWidth = 420; path([{ x: 250, y: 250 }, { x: S - 250, y: S - 250 }]);
-    ctx.strokeStyle = '#5a4a36'; ctx.lineWidth = 420; path(V5.lanes.top); path(V5.lanes.bot);
-    V5.walls.forEach(w => { ctx.fillStyle = '#3f4a3c'; ctx.strokeStyle = '#7a8a6e'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+function v5Ground(c, k) {
+    const S = MAP_SIZE, line = (p, w, col) => { c.strokeStyle = col; c.lineWidth = w * 2 * k; c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q.x * k, q.y * k)); if (p.length === 1) c.lineTo(p[0].x * k + 0.01, p[0].y * k); c.stroke(); };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.fillStyle = '#1f2b1f'; c.fillRect(0, 0, S * k, S * k);   // 牆
+    V5.ground.forEach(([p, w]) => line(p, w + 22, '#8a9a78'));   // 牆邊
+    V5.ground.forEach(([p, w]) => line(p, w, p === V5.river ? '#1d5c6e' : '#5a4a36'));
+    line(V5.river, 210, '#1d5c6e');
+}
+function v5Draw() {
+    ctx.save(); v5Ground(ctx, 1);
     Object.values(V5.epic).forEach(m => { if (!m || !m.alive) return; ctx.fillStyle = m.epic === 'caesar' ? '#7c3aed' : '#b91c1c'; ctx.beginPath(); ctx.arc(m.x, m.y, m.radius + 18, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${m.epic === 'caesar' ? '凱撒' : '魔龍'} ${Math.ceil(m.hp)}`, m.x, m.y - m.radius - 30); });
     ctx.restore();
 }
 function v5Mini(c, k) {
-    c.save(); c.strokeStyle = 'rgba(120,140,110,0.55)'; c.lineWidth = 420 * k;
-    ['top', 'bot'].forEach(n => { c.beginPath(); V5.lanes[n].forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q.x * k, q.y * k)); c.stroke(); });
-    c.fillStyle = '#4b5a46'; V5.walls.forEach(w => { c.beginPath(); c.arc(w.x * k, w.y * k, w.r * k, 0, Math.PI * 2); c.fill(); });
+    c.save(); v5Ground(c, k);
     Object.values(V5.epic).forEach(m => { if (m && m.alive) { c.fillStyle = m.epic === 'caesar' ? '#a855f7' : '#ef4444'; c.fillRect(m.x * k - 4, m.y * k - 4, 8, 8); } });
     c.restore();
 }
