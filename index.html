@@ -4472,6 +4472,7 @@ class Hero extends Entity {
         if (this.heroKey === 'xunwei') { pDef += (this.xwN || 0) * 3; mDef += (this.xwN || 0) * 3; }
         if ((this.xwShred || 0) > gameTimeSeconds) pDef *= 0.85;
         if ((this.lxShred || 0) > gameTimeSeconds) mDef *= 0.6;
+        if ((this.v5MrT || 0) > gameTimeSeconds) mDef *= 1 - 0.1 * this.v5Mr;
 
         if (this.heroKey === 'tarra') {
             let missingHpPercent = (1 - (this.hp / this.maxHp)) * 100;
@@ -10736,6 +10737,9 @@ function updateStatusBuffBar() {
         const t = player.team, left = m => (m[t] || 0) - gameTimeSeconds;
         if (left(V5.buff) > 0) items.push({ name: '魔龍之力（野怪額外真傷）', icon: '魔龍', timer: left(V5.buff), border: '#ef4444', color: '#fca5a5' });
         if (left(V5.weak) > 0) items.push({ name: '史詩減傷（傷害-50%）', icon: '虛弱', timer: left(V5.weak), border: '#94a3b8', color: '#cbd5e1' });
+        if (V5.aura && left(V5.aura) > 0) items.push({ name: '魔神之力', icon: '魔神', timer: left(V5.aura), border: '#f59e0b', color: '#fde68a' });
+        if ((player.v5MrT || 0) > gameTimeSeconds) items.push({ name: `魔防-${player.v5Mr * 10}%`, icon: '破魔', timer: player.v5MrT - gameTimeSeconds, border: '#94a3b8', color: '#cbd5e1' });
+        ['dark', 'demonN'].forEach(k => { if (V5[k] && V5[k][t] > 0) items.push({ name: `強化凱撒兵 剩 ${V5[k][t]} 波`, icon: '凱撒', timer: Math.max(0.1, V5.next - gameTimeSeconds), border: '#a855f7', color: '#d8b4fe' }); });
         if (V5.caesar[t] > 0) items.push({ name: `凱撒之力（還有 ${V5.caesar[t]} 波）`, icon: '凱撒', timer: Math.max(0.1, V5.next - gameTimeSeconds + (V5.caesar[t] - 1) * 30), border: '#a855f7', color: '#d8b4fe' });
     }
 
@@ -12229,7 +12233,7 @@ async function openSettings() {
     const g = globalStats || { matches: 0, banMatches: 0, heroes: {} };
     const rows = Object.keys(HERO_DB).map(k => { const h = g.heroes[k] || { games: 0, wins: 0, bans: 0 };
         return [HERO_DB[k].name, pct(h.wins, h.games), `${pct(h.games, g.matches)}（${h.games}）`, pct(h.bans, g.banMatches)]; });
-    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.6）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
+    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.8）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
         <p style="text-align:center">${session ? '<button id="acc-change" style="padding:8px 16px">修改密碼</button> ' : ''}<button id="acc-auth" style="padding:8px 30px">${session ? '登出' : '登入'}</button></p>`);
     document.getElementById('acc-mine').onclick = () => {
         openStats('myStats', '我的勝率');
@@ -12309,7 +12313,7 @@ function showError(e) {
         box.onclick = () => box.remove();
         document.body.appendChild(box);
     }
-    box.textContent = '出錯了（版本 1.4.6），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
+    box.textContent = '出錯了（版本 1.4.8），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
 }
 window.addEventListener('error', ev => showError(ev.error || ev.message));
 const rawLoop = gameLoop;
@@ -12359,7 +12363,7 @@ var testZoom = 1, pinchDist = 0;
 <script>
 // ===== 更新公告（只保留最新一版；版本每次 +0.0.1，1.0.9 的下一版是 1.1.0）=====
 const CHANGELOG = [   // 只放最新版本
-    ['版本 1.4.6　2026/12/25', ['5v5 地圖縮小', '凱撒小兵改為紫色、每隻 260 金', '凱撒與魔龍的 buff／debuff 顯示在狀態欄', 'AI 會繞路，修正卡在路邊或龍池']]
+    ['版本 1.4.8　2026/12/25', ['回城只在 5v5 出現', '魔神凱撒也會使用特殊攻擊', '超級兵攻擊改為 400＋分鐘數×20']]
 ];
 addBtn(document.getElementById('menu-screen'), '📢 更新公告', () => openBox('<h3>更新公告</h3>' +
     CHANGELOG.map(([time, list]) => `<h4>${time}</h4><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`).join('')),
@@ -13041,11 +13045,11 @@ Minion.prototype.update = function () {
     if (!this.alive) return;
     if (this.atkCooldown > 0) this.atkCooldown--;
     let foe = null, best = this.epic ? 350 : 450;
-    entities.forEach(e => { if (!e.alive || e.team === this.team || e.team === 'neutral' || e.suStealth || e.isUntargetable || (this.epic && !(e instanceof Hero))) return;
+    entities.forEach(e => { if (!e.alive || (e.lane && e.type === 'tower' && e.lane !== this.lane) || e.team === this.team || e.team === 'neutral' || e.suStealth || e.isUntargetable || (this.epic && !(e instanceof Hero))) return;
         const d = Math.hypot(e.x - this.x, e.y - this.y) - e.radius; if (d < best) { best = d; foe = e; } });
     if (foe && (this.epic || best <= this.range)) {
-        if (this.atkCooldown === 0) { this.atkCooldown = 60; const dmg = this.epic ? 150 : this.lo + Math.random() * this.spread;
-            foe.takeDamage(dmg, this.team, 'physical', this); damageTexts.push({ x: foe.x, y: foe.y - 35, value: `${Math.floor(dmg)}`, color: '#f3c654', life: 0.8 }); }
+        if (this.atkCooldown === 0) { this.atkCooldown = 60; const dmg = this.epic ? 600 + Math.random() * 200 : this.lo + Math.random() * this.spread;
+            foe.takeDamage(dmg, this.team, this.epic ? 'magical' : 'physical', this); damageTexts.push({ x: foe.x, y: foe.y - 35, value: `${Math.floor(dmg)}`, color: '#f3c654', life: 0.8 }); }
         return;
     }
     if (this.epic) return;
@@ -13093,7 +13097,7 @@ function v5Ground(c, k) {
 function v5Draw() {
     ctx.save(); v5Ground(ctx, 1);
     Object.values(V5.epic).forEach(m => { if (!m || !m.alive) return; ctx.fillStyle = m.epic === 'caesar' ? '#7c3aed' : '#b91c1c'; ctx.beginPath(); ctx.arc(m.x, m.y, m.radius + 18, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${m.epic === 'caesar' ? '凱撒' : '魔龍'} ${Math.ceil(m.hp)}`, m.x, m.y - m.radius - 30); });
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${V5N[m.epic]} ${Math.ceil(m.hp)}`, m.x, m.y - m.radius - 30); });
     ctx.restore();
 }
 function v5Mini(c, k) {
@@ -13102,5 +13106,118 @@ function v5Mini(c, k) {
     c.restore();
 }
 </script>
+<script>
+// ===== 5v5 第二版：兵線、史詩物件三階段；回城 =====
+const V5N = { caesar: '凱撒', dragon: '魔龍', dark: '暗影凱撒', holy: '聖光魔龍', demon: '魔神凱撒' };
+function v5Mk(lane, team, kind, hp, o) {
+    const p = V5.lanes[lane], q = v5At(p, team === 'blue' ? 150 : v5Len(p) - 150);
+    const m = new Minion(q.x, q.y, team, kind === 'ranged' || kind === 'cannon' ? 'ranged' : 'melee');
+    Object.assign(m, { lane, maxHp: hp, hp, moveSpeed: 2, lo: { melee: 60, ranged: 110, cannon: 180, super: 150, boss: 200 }[kind], spread: kind === 'cannon' ? 20 : 10 }, o);
+    if (kind === 'cannon' || kind === 'super' || kind === 'boss') m.radius = 24;
+    entities.push(m); return m;
+}
+v5Tick = function () {
+    const now = gameTimeSeconds, min = Math.floor(now / 60), V = V5;
+    if (!V.q) Object.assign(V, { q: [], dark: { blue: 0, red: 0 }, demonN: { blue: 0, red: 0 }, aura: {}, auraAt: 0, epicAt: { caesar: 120, dragon: 120, dark: 480, holy: 480, demon: 900 } });
+    if (now >= V.next) {
+        V.next = V.next < 30 ? 30 : V.next + 30;
+        ['blue', 'red'].forEach(t => {
+            const foe = t === 'blue' ? 'red' : 'blue', down = l => !V.towers[l][foe][2].alive, all = ['top', 'mid', 'bot'].every(down);
+            const boss = V.demonN[t] > 0 ? [5000 + 400 * min, V.demonN] : V.dark[t] > 0 ? [5000, V.dark] : V.caesar[t] > 0 ? [4000, V.caesar] : null;
+            if (boss) boss[1][t]--;
+            ['top', 'mid', 'bot'].forEach(l => {
+                const hp = 1200 + min * 300;
+                const list = boss ? [['boss', boss[0], { caesar: true }]] : all && l === 'mid' ? [1, 2, 3].map(() => ['super', 2000 + 500 * min, { lo: 400 + 20 * min, spread: 0 }]) : down(l) && !all ? [['super', 2000 + 500 * min, { lo: 400 + 20 * min, spread: 0 }], ['melee', hp], ['melee', hp]] : ['melee', 'melee', now >= 240 ? 'cannon' : 'ranged'].map(k => [k, hp]);
+                list.forEach(([k, h, o], i) => V.q.push({ at: now + i * 0.8, fn: () => v5Mk(l, t, k, h, o) }));   // 一隻一隻從主堡出來
+            });
+        });
+    }
+    V.q = V.q.filter(j => j.at > now || (j.fn(), false));
+    const live = now < 461 ? ['caesar', 'dragon'] : now >= 480 && now < 865 ? ['dark', 'holy'] : now >= 900 ? ['demon'] : [];
+    Object.keys(V5N).forEach(k => { const m = V.epic[k];
+        if (!live.includes(k)) { if (m) { m.alive = false; V.epic[k] = null; } } else if (!m && now >= V.epicAt[k]) v5Epic(k); });
+    if (now >= V.auraAt) { V.auraAt = now + 2;   // 魔神凱撒 buff
+        entities.filter(h => h instanceof Hero && h.alive && (V.aura[h.team] || 0) > now).forEach(h => entities.filter(e => e.alive && e.team !== h.team && !(e instanceof Building) && Math.hypot(e.x - h.x, e.y - h.y) <= 150 + e.radius).forEach(e => e.takeDamage(1800 + Math.random() * 200, h.team, 'true', h))); }
+    Object.values(V.epic).forEach(v5Special);
+};
+v5Epic = function (k) {
+    let pit = k === 'caesar' || k === 'dark' ? 'caesar' : 'dragon';
+    if (k === 'demon') pit = V5.demonPit = V5.demonPit ? (V5.demonPit === 'caesar' ? 'dragon' : 'caesar') : (Math.random() < 0.5 ? 'caesar' : 'dragon');
+    const q = V5.pits[pit], m = new Minion(q.x, q.y, 'neutral', 'melee');
+    Object.assign(m, { epic: k, radius: 70, next: gameTimeSeconds + 7 }); m.maxHp = m.hp = { caesar: 20000, dragon: 20000, dark: 40000, holy: 40000, demon: 80000 }[k];
+    V5.epic[k] = m; entities.push(m); triggerAnnouncement(V5N[k] + '出現了！');
+};
+function v5Special(m) {   // 每 7 秒一次特殊攻擊
+    if (!m || !m.alive || gameTimeSeconds < m.next) return;
+    const near = () => entities.filter(e => e instanceof Hero && e.alive && Math.hypot(e.x - m.x, e.y - m.y) <= 240 + e.radius);
+    if (!near().length) return; m.next = gameTimeSeconds + 7;
+    if (Math.random() < 0.5) { zaFx.push({ type: 'warn', h: m, x: m.x, y: m.y, t: 0, dur: 2, r: 240, c: '250,204,21' });
+        gameTimeout(() => { if (m.alive) near().forEach(e => e.applyStun(0.6, '擊飛')); }, 2000);
+    } else { zaFx.push({ type: 'rune', h: m, x: m.x, y: m.y, t: 0, dur: 2, r: 240 });
+        for (let i = 1; i <= 10; i++) gameTimeout(() => { if (m.alive) near().forEach(e => e.takeDamage(120, 'neutral', 'magical', m)); }, i * 200); }
+}
+function v5Summon(lane, team, owner) {
+    const p = V5.lanes[lane]; v5Mk(lane, team, 'boss', 12000, { caesar: true, immune: true });
+    triggerAnnouncement(`${team === 'blue' ? '我方' : '敵方'}召喚了凱撒（${{ top: '凱撒路', mid: '中路', bot: '魔龍路' }[lane]}）`);
+    gameTimeout(() => entities.filter(e => e instanceof Minion && e.alive && e.lane === lane && e.team !== team).forEach(e => e.takeDamage(1e9, team, 'true', owner)), 5000);
+}
+function v5Choose(team, owner) {
+    const lanes = [['top', '凱撒路'], ['mid', '中路'], ['bot', '魔龍路']];
+    if (owner !== player || testMode) return v5Summon(lanes[Math.floor(Math.random() * 3)][0], team, owner);
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:1500;background:#1e1b4b;border:2px solid #a78bfa;border-radius:10px;padding:10px;color:#fff;text-align:center;white-space:nowrap;';
+    box.innerHTML = '召喚凱撒到哪一路？<br>';
+    lanes.forEach(([l, n]) => { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'margin:6px;padding:10px 16px;'; b.onpointerdown = e => { e.stopPropagation(); box.remove(); if (isRunning) v5Summon(l, team, owner); }; box.appendChild(b); });
+    document.body.appendChild(box); setTimeout(() => box.remove(), 20000);
+}
+Minion.prototype.onDeath = function (team, killer) {
+    if (!this.epic) return v5MDie.apply(this, arguments);
+    const k = this.epic, now = gameTimeSeconds; V5.epic[k] = null; V5.epicAt[k] = now + (k === 'demon' ? 180 : 120);
+    V5.weak[team] = now < 480 ? Math.min(now + 90, 480) : now + 90;
+    if (k === 'dragon' || k === 'holy') V5.buff[team] = now + 90;
+    if (k === 'caesar') V5.caesar[team] = 2;
+    if (k === 'dark') { V5.dark[team] = 2; v5Choose(team, killer); }
+    if (k === 'demon') { V5.aura[team] = now + 120; V5.demonN[team] = 3; }
+    triggerAnnouncement(`${team === 'blue' ? '我方' : '敵方'}擊殺了${V5N[k]}！`);
+};
+Minion.prototype.takeDamage = function (dmg, team, type, attacker) {
+    if (is5()) {
+        if (this.immune && attacker instanceof Building) return;
+        const now = gameTimeSeconds, hero = attacker instanceof Hero;
+        if (this.epic && (V5.weak[team] || 0) > now) dmg *= 0.5;
+        if (hero && (V5.buff[team] || 0) > now && now - (attacker.v5Proc || -9) >= 0.3) { attacker.v5Proc = now; dmg += 40 + Math.random() * 10; }
+        if (hero && this.epic === 'demon') { attacker.v5Mr = (attacker.v5MrT > now ? attacker.v5Mr : 0); attacker.v5Mr = Math.min(4, attacker.v5Mr + 1); attacker.v5MrT = now + 5; }
+    }
+    return v5MHit.call(this, dmg, team, type, attacker);
+};
+const v5Set = v5Setup;
+v5Setup = function () { v5Set(); Object.entries(V5.towers).forEach(([l, t]) => [...t.blue, ...t.red].forEach(x => x.lane = l)); };
+
+// ---- 回城 ----
+(() => {
+    const heal = document.getElementById('btn-heal-spell'), btn = document.createElement('div');
+    btn.id = 'btn-recall'; btn.className = 'action-mini-btn'; btn.innerHTML = '<span>回城</span><div class="label">回城</div>'; heal.parentNode.insertBefore(btn, heal);
+    const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);width:200px;height:14px;background:#0008;border:1px solid #38bdf8;border-radius:7px;z-index:900;display:none;';
+    bar.innerHTML = '<div style="height:100%;width:0;background:#38bdf8;border-radius:7px"></div>'; document.body.appendChild(bar);
+    let rc = null;
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (isRunning && !testMode && player.alive) rc = { at: gameTimeSeconds, hp: player.hp, x: player.x, y: player.y }; });
+    (function tick() {
+        requestAnimationFrame(tick);
+        if (rc && (!isRunning || !player.alive || player.hp < rc.hp - 0.5 || Math.hypot(player.x - rc.x, player.y - rc.y) > 3 || joystickDir.x || joystickDir.y || player.attackLockTimer > 0)) rc = null;
+        if (rc) { rc.hp = Math.max(rc.hp, player.hp); const k = (gameTimeSeconds - rc.at) / 7;
+            if (k >= 1) { const f = fountainPos(player.team); player.x = f.x; player.y = f.y; rc = null; }
+            else { const top = document.getElementById('status-buff-bar').getBoundingClientRect().top; bar.style.top = (top > 60 ? top - 22 : innerHeight * 0.66) + 'px'; bar.firstChild.style.width = k * 100 + '%'; } }
+        bar.style.display = rc ? 'block' : 'none';
+        btn.style.display = gameMode === '5v5' ? '' : 'none';   // 回城只有 5v5 有
+    })();
+    // 結算面板可以上下滑
+    const res = document.getElementById('result-screen'); res.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+})();
+</script>
+<style>
+.result-overlay { justify-content: flex-start !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+.result-overlay, .result-overlay * { touch-action: pan-y !important; }
+.result-wrap { margin: auto 0; max-height: none !important; height: auto !important; flex-shrink: 0; }
+.result-body { overflow: visible !important; flex: none !important; }
+</style>
 </body>
 </html>
