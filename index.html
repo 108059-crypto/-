@@ -12364,7 +12364,7 @@ var testZoom = 1, pinchDist = 0;
 <script>
 // ===== 更新公告（只保留最新一版；版本每次 +0.0.1，1.0.9 的下一版是 1.1.0）=====
 const CHANGELOG = [   // 只放最新版本
-    ['版本 1.5.0　2026/12/25', ['5v5 新增草叢', '5v5 牆面改為石牆外觀', '修正 AI 卡在凱撒路、魔龍路轉角與龍池']]
+    ['版本 1.5.0　2026/12/25', ['5v5 新增草叢，同一草叢內互相看得到', '高段位 AI 會朝草叢丟技能探草', '小兵傷害改為自身血量的 10%', '龍池內縮，史詩物件被攻擊才還手', '牆面改為石牆，修正 AI 卡轉角']]
 ];
 addBtn(document.getElementById('menu-screen'), '📢 更新公告', () => openBox('<h3>更新公告</h3>' +
     CHANGELOG.map(([time, list]) => `<h4>${time}</h4><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`).join('')),
@@ -12565,7 +12565,7 @@ function zaDraw() {
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('凱', m.x, m.y + 7);
         ctx.fillStyle = '#111'; ctx.fillRect(m.x - 30, m.y - R - 12, 60, 7); ctx.fillStyle = '#22c55e'; ctx.fillRect(m.x - 30, m.y - R - 12, 60 * Math.max(0, m.hp / m.maxHp), 7); });
     if (is5() && V5 && V5.bushes) entities.forEach(h => { if (!(h instanceof Hero) || !h.v5InBush || (h.v5Bush && !testMode && h.team !== player.team)) return;   // 己方在草叢裡：草蓋在身上
-        v5Grass({ x: h.x, y: h.y + 12, r: h.radius + 14 }, 0.45); if (h.v5Bush) { ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#bbf7d0'; ctx.fillText('隱形', h.x, h.y + h.radius + 26); } });
+        v5Grass({ x: h.x, y: h.y + 12, r: h.radius + 14 }, 0.45); });
     ctx.save(); ctx.lineCap = 'round';
     const dg = activeSkillDrag, aiming = dg && player && player.heroKey === 'yingren' && dg.skillId === 3 && dg.type === 'position';
     if (aiming) { if (!yhCam) yhCam = {}; yhCam.x = player.x + dg.dirX * (dg.currentDist || 0); yhCam.y = player.y + dg.dirY * (dg.currentDist || 0); camOverride = yhCam; }
@@ -12929,9 +12929,9 @@ function v5Build() {
     const S = MAP_SIZE, a = { x: 450, y: S - 450 }, z = { x: S - 450, y: 450 };
     V5 = { lanes: { mid: [a, z], top: [a, { x: 450, y: 450 }, z], bot: [a, { x: S - 450, y: S - 450 }, z] }, towers: {}, next: 5, waves: 0, caesar: { blue: 0, red: 0 }, epic: {}, epicAt: { caesar: 120, dragon: 120 }, buff: {}, weak: {} };
     V5.river = [{ x: 450, y: 450 }, { x: S - 450, y: S - 450 }];
-    V5.pits = { caesar: { x: Math.round(S * 0.33), y: Math.round(S * 0.28), r: 340 }, dragon: { x: Math.round(S * 0.67), y: Math.round(S * 0.72), r: 340 } };   // 照小地圖上兩隻龍的位置
+    V5.pits = { caesar: { x: Math.round(S * 0.33), y: Math.round(S * 0.28), r: 270 }, dragon: { x: Math.round(S * 0.67), y: Math.round(S * 0.72), r: 270 } };   // 照小地圖上兩隻龍的位置
     // 可走的地方：[線段/圓心, 半寬]；其他全部是牆
-    V5.ground = [[V5.lanes.mid, 220], [V5.lanes.top, 220], [V5.lanes.bot, 220], [V5.river, 210], [[a], 700], [[z], 700], [[V5.pits.caesar], 340], [[V5.pits.dragon], 340]];
+    V5.ground = [[V5.lanes.mid, 220], [V5.lanes.top, 220], [V5.lanes.bot, 220], [V5.river, 210], [[a], 700], [[z], 700], [[V5.pits.caesar], 270], [[V5.pits.dragon], 270]];
 }
 function v5Near(x, y, radius) {   // 回傳最近的可走位置（本來就在可走區域就原樣回傳）
     let best = null;
@@ -13053,10 +13053,10 @@ Minion.prototype.update = function () {
     if (!this.alive) return;
     if (this.atkCooldown > 0) this.atkCooldown--;
     let foe = null, best = this.epic ? 350 : 450;
-    entities.forEach(e => { if (!e.alive || (e.lane && e.type === 'tower' && e.lane !== this.lane) || e.team === this.team || e.team === 'neutral' || e.suStealth || e.isUntargetable || (this.epic && !(e instanceof Hero))) return;
+    entities.forEach(e => { if (!e.alive || (e.lane && e.type === 'tower' && e.lane !== this.lane) || e.team === this.team || e.team === 'neutral' || e.suStealth || e.isUntargetable || (this.epic && !(e instanceof Hero && e.v5AggM === this && e.v5AggT > gameTimeSeconds))) return;
         const d = Math.hypot(e.x - this.x, e.y - this.y) - e.radius; if (d < best) { best = d; foe = e; } });
     if (foe && (this.epic || best <= this.range)) {
-        if (this.atkCooldown === 0) { this.atkCooldown = 60; const dmg = this.epic ? 600 + Math.random() * 200 : this.lo + Math.random() * this.spread;
+        if (this.atkCooldown === 0) { this.atkCooldown = 60; const dmg = this.epic ? 600 + Math.random() * 200 : this.maxHp * 0.1;
             foe.takeDamage(dmg, this.team, this.epic ? 'magical' : 'physical', this); damageTexts.push({ x: foe.x, y: foe.y - 35, value: `${Math.floor(dmg)}`, color: '#f3c654', life: 0.8 }); }
         return;
     }
@@ -13150,8 +13150,11 @@ v5Tick = function () {
     V.q = V.q.filter(j => j.at > now || (j.fn(), false));
     entities.forEach(h => { if (!(h instanceof Hero)) return;   // 草叢隱形；蘇的哨鷹、敵方塔下會現形
         const inside = h.alive && V.bushes.some(g => Math.hypot(h.x - g.x, h.y - g.y) < g.r);
-        h.v5InBush = inside;
-        h.v5Bush = inside && !sentinels.some(t => t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.r || 300)) && !entities.some(t => t instanceof Building && (t.type === 'tower' || t.type === 'core') && t.alive && t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.attackRange || 300) + h.radius); });
+        h.v5InBush = !!inside; const was = h.v5Bush; h.v5G = V.bushes.find(g => Math.hypot(h.x - g.x, h.y - g.y) < g.r);
+        h.v5Bush = !!inside && !(h.v5G && entities.some(e => e.alive && e.team !== h.team && e.team !== 'neutral' && (e instanceof Hero || e instanceof Minion) && Math.hypot(e.x - h.v5G.x, e.y - h.v5G.y) < h.v5G.r)) && !sentinels.some(t => t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.r || 300)) && !entities.some(t => t instanceof Building && (t.type === 'tower' || t.type === 'core') && t.alive && t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.attackRange || 300) + h.radius);
+        if (h.v5Bush && !was) entities.forEach(a => { if (a instanceof Hero && a !== player && a.alive && a.team !== h.team && a.aiLevel >= 8 && Math.hypot(a.x - h.x, a.y - h.y) < 650) a.v5Probe = { g: h.v5G, at: now + 0.4, until: now + 3 }; });   // 鑽石以上：看到你進草就丟技能
+    });
+    v5Probe();
     const live = now < 461 ? ['caesar', 'dragon'] : now >= 480 && now < 865 ? ['dark', 'holy'] : now >= 900 ? ['demon'] : [];
     Object.keys(V5N).forEach(k => { const m = V.epic[k];
         if (!live.includes(k)) { if (m) { m.alive = false; V.epic[k] = null; } } else if (!m && now >= V.epicAt[k]) v5Epic(k); });
@@ -13167,7 +13170,7 @@ v5Epic = function (k) {
     V5.epic[k] = m; entities.push(m); triggerAnnouncement(V5N[k] + '出現了！');
 };
 function v5Special(m) {   // 每 7 秒一次特殊攻擊
-    if (!m || !m.alive || gameTimeSeconds < m.next) return;
+    if (!m || !m.alive || !(m.angry > gameTimeSeconds) || gameTimeSeconds < m.next) return;
     const near = () => entities.filter(e => e instanceof Hero && e.alive && Math.hypot(e.x - m.x, e.y - m.y) <= 240 + e.radius);
     if (!near().length) return; m.next = gameTimeSeconds + 7;
     if (Math.random() < 0.5) { zaFx.push({ type: 'warn', h: m, x: m.x, y: m.y, t: 0, dur: 2, r: 240, c: '250,204,21' });
@@ -13204,6 +13207,7 @@ Minion.prototype.takeDamage = function (dmg, team, type, attacker) {
         const now = gameTimeSeconds, hero = attacker instanceof Hero;
         if (this.epic && (V5.weak[team] || 0) > now) dmg *= 0.5;
         if (hero && (V5.buff[team] || 0) > now && now - (attacker.v5Proc || -9) >= 0.3) { attacker.v5Proc = now; dmg += 40 + Math.random() * 10; }
+        if (hero && this.epic) { attacker.v5AggM = this; attacker.v5AggT = this.angry = now + 5; }
         if (hero && this.epic === 'demon') { attacker.v5Mr = (attacker.v5MrT > now ? attacker.v5Mr : 0); attacker.v5Mr = Math.min(4, attacker.v5Mr + 1); attacker.v5MrT = now + 5; }
     }
     return v5MHit.call(this, dmg, team, type, attacker);
@@ -13214,6 +13218,28 @@ function v5Bushes() {   // 兩隊對稱的草叢
     V5.rocks = []; const walk = (x, y) => { const c = v5Near(x, y, 0); return c.x === x && c.y === y; };
     for (let x = 45; x < S; x += 90) for (let y = 45; y < S; y += 90) if (!walk(x, y) && [[100, 0], [-100, 0], [0, 100], [0, -100]].some(([a, b]) => walk(x + a, y + b))) V5.rocks.push({ x, y, k: (x * 7 + y * 13) % 17 });
 }
+function v5Probe() {   // 朝草叢丟一、二技能
+    const now = gameTimeSeconds;
+    aiHeroes.forEach(a => {
+        if (!a.alive || a.isStunned || a.isSilenced || !a.aiCds || !a.aiLvls) return;
+        if (a.aiLevel >= 11 && !(a.v5Probe && a.v5Probe.until > now) && now > (a.v5Scout || 0)) {   // 戰場傳說：路過草叢先探
+            const g = V5.bushes.find(b => { const d = Math.hypot(a.x - b.x, a.y - b.y); return d > b.r && d < 320 && now > (b['seen_' + a.team] || 0); });
+            if (g) { a.v5Probe = { g, at: now, until: now + 1 }; a.v5Scout = now + 8; g['seen_' + a.team] = now + 20; }
+        }
+        const q = a.v5Probe; if (!q || now < q.at || now > q.until) return;
+        const d = Math.hypot(q.g.x - a.x, q.g.y - a.y); if (d > 330) return;
+        const id = [1, 2].find(i => a.aiLvls[i] > 0 && !(a.aiCds[i] > 0)); if (!id) return;
+        a.v5Probe = null; castSkillAs(a, a.aiCds, a.aiLvls, id, (q.g.x - a.x) / (d || 1), (q.g.y - a.y) / (d || 1), d);
+    });
+}
+// 從草叢裡打人：被打的英雄、小兵會走進草叢找
+const v5Hunted = (v, a) => { if (is5() && a && a.v5Bush && v.team !== a.team) v.v5Hunt = { g: a.v5G, until: gameTimeSeconds + 4 }; };
+const v5Hunting = e => e.v5Hunt && e.v5Hunt.until > gameTimeSeconds && Math.hypot(e.x - e.v5Hunt.g.x, e.y - e.v5Hunt.g.y) > e.v5Hunt.g.r * 0.6;
+[Hero, Minion].forEach(C => { const hit = C.prototype.takeDamage; C.prototype.takeDamage = function (dmg, team, type, a) { v5Hunted(this, a); return hit.apply(this, arguments); }; });
+const v5MUpd = Minion.prototype.update;
+Minion.prototype.update = function () { if (is5() && this.alive && !this.epic && v5Hunting(this)) return v5Step(this, this.v5Hunt.g, this.moveSpeed); return v5MUpd.apply(this, arguments); };
+const v5HAi = Hero.prototype.runAi;
+Hero.prototype.runAi = function (speed) { if (is5() && !this.v5Home && v5Hunting(this) && this.hp > this.maxHp * 0.35) return v5Step(this, this.v5Hunt.g, speed); return v5HAi.apply(this, arguments); };
 const v5Set = v5Setup;
 v5Setup = function () { v5Set(); v5Bushes();
     entities.filter(h => h instanceof Hero).forEach(h => { let own = h.suStealth; Object.defineProperty(h, 'suStealth', { configurable: true, get() { return this.v5Bush || own; }, set(v) { own = v; } }); });
