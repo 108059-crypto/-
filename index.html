@@ -11166,7 +11166,7 @@ function drawMinimap() {
     // 小兵
     entities.forEach(e => {
         if (!(e instanceof Minion) || !e.alive) return;
-        if (!view.includes(e.team) && !visible(e)) return;
+        if (!view.includes(e.team) && (e.suStealth || !visible(e))) return;
         c.fillStyle = e.team === myTeam ? '#7dd3fc' : '#fca5a5';
         c.beginPath(); c.arc(e.x * k, e.y * k, 3, 0, Math.PI * 2); c.fill();
     });
@@ -11176,7 +11176,7 @@ function drawMinimap() {
     // 英雄
     entities.forEach(e => {
         if (!(e instanceof Hero) || !e.alive) return;
-        if (!view.includes(e.team) && !visible(e)) return;
+        if (!view.includes(e.team) && (e.suStealth || !visible(e))) return;
         c.fillStyle = e.team === myTeam ? '#0ea5e9' : '#ef4444';
         c.strokeStyle = e === player ? '#ffd700' : '#fff';
         c.lineWidth = e === player ? 2.5 : 1.5;
@@ -12234,7 +12234,7 @@ async function openSettings() {
     const g = globalStats || { matches: 0, banMatches: 0, heroes: {} };
     const rows = Object.keys(HERO_DB).map(k => { const h = g.heroes[k] || { games: 0, wins: 0, bans: 0 };
         return [HERO_DB[k].name, pct(h.wins, h.games), `${pct(h.games, g.matches)}（${h.games}）`, pct(h.bans, g.banMatches)]; });
-    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.4.9）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
+    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.5.0）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
         <p style="text-align:center">${session ? '<button id="acc-change" style="padding:8px 16px">修改密碼</button> ' : ''}<button id="acc-auth" style="padding:8px 30px">${session ? '登出' : '登入'}</button></p>`);
     document.getElementById('acc-mine').onclick = () => {
         openStats('myStats', '我的勝率');
@@ -12314,7 +12314,7 @@ function showError(e) {
         box.onclick = () => box.remove();
         document.body.appendChild(box);
     }
-    box.textContent = '出錯了（版本 1.4.9），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
+    box.textContent = '出錯了（版本 1.5.0），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
 }
 window.addEventListener('error', ev => showError(ev.error || ev.message));
 const rawLoop = gameLoop;
@@ -12364,7 +12364,7 @@ var testZoom = 1, pinchDist = 0;
 <script>
 // ===== 更新公告（只保留最新一版；版本每次 +0.0.1，1.0.9 的下一版是 1.1.0）=====
 const CHANGELOG = [   // 只放最新版本
-    ['版本 1.4.9　2026/12/25', ['修正循衛二技能按住時沒有顯示範圍']]
+    ['版本 1.5.0　2026/12/25', ['5v5 新增草叢', '5v5 牆面改為石牆外觀', '修正 AI 卡在凱撒路、魔龍路轉角與龍池']]
 ];
 addBtn(document.getElementById('menu-screen'), '📢 更新公告', () => openBox('<h3>更新公告</h3>' +
     CHANGELOG.map(([time, list]) => `<h4>${time}</h4><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`).join('')),
@@ -12564,6 +12564,8 @@ function zaDraw() {
         const R = m.radius + 9; ctx.fillStyle = m.team === 'blue' ? '#6d28d9' : '#be185d'; ctx.beginPath(); ctx.arc(m.x, m.y, R, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
         ctx.fillStyle = '#fde047'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('凱', m.x, m.y + 7);
         ctx.fillStyle = '#111'; ctx.fillRect(m.x - 30, m.y - R - 12, 60, 7); ctx.fillStyle = '#22c55e'; ctx.fillRect(m.x - 30, m.y - R - 12, 60 * Math.max(0, m.hp / m.maxHp), 7); });
+    if (is5() && V5 && V5.bushes) entities.forEach(h => { if (!(h instanceof Hero) || !h.v5InBush || (h.v5Bush && !testMode && h.team !== player.team)) return;   // 己方在草叢裡：草蓋在身上
+        v5Grass({ x: h.x, y: h.y + 12, r: h.radius + 14 }, 0.45); if (h.v5Bush) { ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#bbf7d0'; ctx.fillText('隱形', h.x, h.y + h.radius + 26); } });
     ctx.save(); ctx.lineCap = 'round';
     const dg = activeSkillDrag, aiming = dg && player && player.heroKey === 'yingren' && dg.skillId === 3 && dg.type === 'position';
     if (aiming) { if (!yhCam) yhCam = {}; yhCam.x = player.x + dg.dirX * (dg.currentDist || 0); yhCam.y = player.y + dg.dirY * (dg.currentDist || 0); camOverride = yhCam; }
@@ -12944,9 +12946,9 @@ function v5Near(x, y, radius) {   // 回傳最近的可走位置（本來就在�
     }
     return { x: best.x, y: best.y };
 }
-const v5Walk = (a, b) => {
-    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 70);
-    for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, c = v5Near(x, y, 20); if (c.x !== x || c.y !== y) return false; }
+const v5Walk = (a, b) => {   // 兩點間有沒有牆（起點附近查得密，凹角才不會漏掉）
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let t = 6; t < len + 39; t += t < 100 ? 6 : 40) { const k = Math.min(1, t / len), x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, c = v5Near(x, y, 25.9); if (Math.abs(c.x - x) > 0.5 || Math.abs(c.y - y) > 0.5) return false; if (k === 1) break; }
     return true;
 };   // 兩點之間沒有牆
 const v5Len = p => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
@@ -12959,25 +12961,30 @@ function v5Proj(p, x, y) {   // 最近點：s = 沿路距離，d = 離路距離
 function v5At(p, s) {
     for (let i = 1; i < p.length; i++) { const u = p[i - 1], v = p[i], L = Math.hypot(v.x - u.x, v.y - u.y); if (s <= L || i === p.length - 1) { const t = Math.max(0, Math.min(1, s / L)); return { x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t }; } s -= L; }
 }
-function v5Path(a, b) {   // 在 100×100 的格子上找路，回傳下一個要走向的點
+function v5Path(a, b) {   // 100×100 格子找路，回傳整條路徑的點
     const C = 100, N = Math.ceil(MAP_SIZE / C), id = (x, y) => y * N + x, at = i => ({ x: (i % N) * C + 50, y: Math.floor(i / N) * C + 50 });
     if (!V5.grid) { V5.grid = []; for (let i = 0; i < N * N; i++) { const q = at(i), c = v5Near(q.x, q.y, 30); V5.grid[i] = c.x === q.x && c.y === q.y; } }
-    const near = q => { let best = -1, bd = 1e9; V5.grid.forEach((ok, i) => { if (!ok) return; const c = at(i), d = (c.x - q.x) ** 2 + (c.y - q.y) ** 2; if (d < bd) { bd = d; best = i; } }); return best; };
-    const from = near(a), to = near(b), prev = new Int32Array(N * N).fill(-1), queue = [to]; prev[to] = to;   // 從終點往回找
+    const near = q => { const cx = Math.floor(q.x / C), cy = Math.floor(q.y / C), out = [];   // 只找附近幾格
+        for (let r = 0; r < 12 && out.length < 8; r++) for (let x = cx - r; x <= cx + r; x++) for (let y = cy - r; y <= cy + r; y++) if ((Math.abs(x - cx) === r || Math.abs(y - cy) === r) && x >= 0 && y >= 0 && x < N && y < N && V5.grid[id(x, y)]) out.push(id(x, y));
+        return out.sort((m, n) => Math.hypot(at(m).x - q.x, at(m).y - q.y) - Math.hypot(at(n).x - q.x, at(n).y - q.y)).slice(0, 8); };
+    const na = near(a), from = na.find(i => v5Walk(a, at(i))) ?? na[0], to = near(b)[0], prev = new Int32Array(N * N).fill(-1), queue = [to]; prev[to] = to;
     for (let h = 0; h < queue.length && prev[from] < 0; h++) { const u = queue[h], x = u % N, y = Math.floor(u / N);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy, v = id(nx, ny); if (nx < 0 || ny < 0 || nx >= N || ny >= N || prev[v] >= 0 || !V5.grid[v]) continue; prev[v] = u; queue.push(v); } }
-    if (prev[from] < 0) return b;
-    let u = from, way = at(from);
-    for (let i = 0; i < 10 && u !== to; i++) { u = prev[u]; if (i && !v5Walk(a, at(u)) && Math.hypot(way.x - a.x, way.y - a.y) > 80) break; way = at(u); }   // 下一點至少 80 遠，才不會原地不動
-    return way;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy, v = id(nx, ny); if (nx < 0 || ny < 0 || nx >= N || ny >= N || prev[v] >= 0 || !V5.grid[v] || (dx && dy && !(V5.grid[id(nx, y)] && V5.grid[id(x, ny)]))) continue; prev[v] = u; queue.push(v); } }
+    if (prev[from] < 0) return [b];
+    const pts = [at(from)]; for (let u = from; u !== to;) { u = prev[u]; pts.push(at(u)); }
+    const end = v5Near(b.x, b.y, 26); pts.push(end); return pts;
 }
 function v5Step(e, goal, speed) {
-    if (!v5Walk(e, goal) || e.v5Jam > gameTimeSeconds) {   // 直走會撞牆就繞路（每 0.5 秒重算一次）
-        if (!e.v5p || gameTimeSeconds - e.v5p.t > 0.5 || Math.hypot(e.v5p.x - e.x, e.v5p.y - e.y) < 30) e.v5p = Object.assign(v5Path(e, goal), { t: gameTimeSeconds });
-        goal = e.v5p;
-    }
-    const g = Math.atan2(goal.y - e.y, goal.x - e.x), c = clampPosition(e.x + Math.cos(g) * speed, e.y + Math.sin(g) * speed, e.radius);
-    if (Math.hypot(c.x - e.x, c.y - e.y) < speed * 0.3) { e.v5Jam = gameTimeSeconds + 1.5; e.v5p = null; }   // 被牆頂住：改走繞路
+    let target = goal;
+    if (!v5Walk(e, goal) || e.v5Jam > gameTimeSeconds) {
+        let R = e.route;
+        if (!R || Math.hypot(R.goal.x - goal.x, R.goal.y - goal.y) > 250) R = e.route = { pts: v5Path(e, goal), i: 0, goal: { x: goal.x, y: goal.y } };
+        const P = R.pts;
+        while (R.i < P.length - 1 && (Math.hypot(P[R.i].x - e.x, P[R.i].y - e.y) < speed * 2 || (!(e.v5Jam > gameTimeSeconds) && v5Walk(e, P[R.i + 1])))) R.i++;
+        target = P[R.i];
+    } else e.route = null;
+    const d = Math.hypot(target.x - e.x, target.y - e.y), g = Math.atan2(target.y - e.y, target.x - e.x), step = Math.min(speed, d), c = clampPosition(e.x + Math.cos(g) * step, e.y + Math.sin(g) * step, e.radius);
+    if (d > speed && Math.hypot(c.x - e.x, c.y - e.y) < speed * 0.3) { if (!(e.v5Jam > gameTimeSeconds)) e.route = null; e.v5Jam = gameTimeSeconds + 3; }   // 被頂住：改成一格一格走
     e.x = c.x; e.y = c.y;
 }
 const v5Clamp = clampPosition;
@@ -13095,8 +13102,15 @@ function v5Ground(c, k) {
     V5.ground.forEach(([p, w]) => line(p, w, p === V5.river ? '#1d5c6e' : '#5a4a36'));
     line(V5.river, 210, '#1d5c6e');
 }
+const v5Grass = (g, al) => { for (let i = 0; i < 46; i++) { const a = i * 2.4, d = g.r * Math.sqrt(i / 46), x = g.x + Math.cos(a) * d, y = g.y + Math.sin(a) * d * 0.9, h = 30 + (i % 5) * 6;
+    ctx.fillStyle = `rgba(${i % 3 ? '63,143,58' : '101,178,76'},${al})`; ctx.beginPath(); ctx.moveTo(x - 9, y + 12); ctx.lineTo(x - 3 + (i % 4) * 2, y - h); ctx.lineTo(x + 9, y + 12); ctx.fill(); } };
 function v5Draw() {
     ctx.save(); v5Ground(ctx, 1);
+    const inv = ctx.getTransform().inverse(), c0 = new DOMPoint(0, 0).matrixTransform(inv), c1 = new DOMPoint(ctx.canvas.width, ctx.canvas.height).matrixTransform(inv);
+    const seen = p => p.x > c0.x - 140 && p.x < c1.x + 140 && p.y > c0.y - 140 && p.y < c1.y + 140;   // 只畫畫面內的
+    (V5.rocks || []).forEach(q => { if (!seen(q)) return; const R = 52 + q.k; ctx.fillStyle = q.k % 2 ? '#56644f' : '#48553f'; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = q.k + i * 1.047, d = R * (i % 2 ? 0.78 : 1); ctx[i ? 'lineTo' : 'moveTo'](q.x + Math.cos(a) * d, q.y + Math.sin(a) * d); } ctx.fill();
+        ctx.fillStyle = 'rgba(190,205,170,0.35)'; ctx.beginPath(); ctx.arc(q.x - R * 0.2, q.y - R * 0.25, R * 0.3, 0, Math.PI * 2); ctx.fill(); });
+    (V5.bushes || []).forEach(g => { if (seen(g)) v5Grass(g, 1); });
     Object.values(V5.epic).forEach(m => { if (!m || !m.alive) return; ctx.fillStyle = m.epic === 'caesar' ? '#7c3aed' : '#b91c1c'; ctx.beginPath(); ctx.arc(m.x, m.y, m.radius + 18, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${V5N[m.epic]} ${Math.ceil(m.hp)}`, m.x, m.y - m.radius - 30); });
     ctx.restore();
@@ -13134,6 +13148,10 @@ v5Tick = function () {
         });
     }
     V.q = V.q.filter(j => j.at > now || (j.fn(), false));
+    entities.forEach(h => { if (!(h instanceof Hero)) return;   // 草叢隱形；蘇的哨鷹、敵方塔下會現形
+        const inside = h.alive && V.bushes.some(g => Math.hypot(h.x - g.x, h.y - g.y) < g.r);
+        h.v5InBush = inside;
+        h.v5Bush = inside && !sentinels.some(t => t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.r || 300)) && !entities.some(t => t instanceof Building && (t.type === 'tower' || t.type === 'core') && t.alive && t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.attackRange || 300) + h.radius); });
     const live = now < 461 ? ['caesar', 'dragon'] : now >= 480 && now < 865 ? ['dark', 'holy'] : now >= 900 ? ['demon'] : [];
     Object.keys(V5N).forEach(k => { const m = V.epic[k];
         if (!live.includes(k)) { if (m) { m.alive = false; V.epic[k] = null; } } else if (!m && now >= V.epicAt[k]) v5Epic(k); });
@@ -13190,8 +13208,16 @@ Minion.prototype.takeDamage = function (dmg, team, type, attacker) {
     }
     return v5MHit.call(this, dmg, team, type, attacker);
 };
+function v5Bushes() {   // 兩隊對稱的草叢
+    const S = MAP_SIZE, m = S - 450, half = [[320, S * 0.36], [580, S * 0.62], [S * 0.36, 320], [S * 0.62, 580], [S * 0.38, S * 0.38 + 190], [S * 0.44 + 100, S * 0.56 + 100], [S * 0.29, S * 0.29 - 190]];
+    V5.bushes = half.flatMap(([x, y]) => [[x, y], [S - x, S - y]]).map(([x, y]) => Object.assign(v5Near(x, y, 90), { r: 120 }));
+    V5.rocks = []; const walk = (x, y) => { const c = v5Near(x, y, 0); return c.x === x && c.y === y; };
+    for (let x = 45; x < S; x += 90) for (let y = 45; y < S; y += 90) if (!walk(x, y) && [[100, 0], [-100, 0], [0, 100], [0, -100]].some(([a, b]) => walk(x + a, y + b))) V5.rocks.push({ x, y, k: (x * 7 + y * 13) % 17 });
+}
 const v5Set = v5Setup;
-v5Setup = function () { v5Set(); Object.entries(V5.towers).forEach(([l, t]) => [...t.blue, ...t.red].forEach(x => x.lane = l)); };
+v5Setup = function () { v5Set(); v5Bushes();
+    entities.filter(h => h instanceof Hero).forEach(h => { let own = h.suStealth; Object.defineProperty(h, 'suStealth', { configurable: true, get() { return this.v5Bush || own; }, set(v) { own = v; } }); });
+    Object.entries(V5.towers).forEach(([l, t]) => [...t.blue, ...t.red].forEach(x => x.lane = l)); };
 
 // ---- 回城 ----
 (() => {
