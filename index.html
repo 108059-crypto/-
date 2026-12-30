@@ -12234,7 +12234,7 @@ async function openSettings() {
     const g = globalStats || { matches: 0, banMatches: 0, heroes: {} };
     const rows = Object.keys(HERO_DB).map(k => { const h = g.heroes[k] || { games: 0, wins: 0, bans: 0 };
         return [HERO_DB[k].name, pct(h.wins, h.games), `${pct(h.games, g.matches)}（${h.games}）`, pct(h.bans, g.banMatches)]; });
-    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.5.1）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
+    openBox(`<button id="acc-mine" style="float:left;padding:4px 12px">👤 我的勝率</button><h3 style="clear:both">設定（版本 1.5.7）</h3><p>${session ? '帳號：' + session.name : '目前是訪客（不紀錄）'} ${note}</p><h4>全服勝率（共 ${g.matches} 場）</h4>${table(['角色', '勝率', '選用率（場）', 'Ban 率'], rows)}
         <p style="text-align:center">${session ? '<button id="acc-change" style="padding:8px 16px">修改密碼</button> ' : ''}<button id="acc-auth" style="padding:8px 30px">${session ? '登出' : '登入'}</button></p>`);
     document.getElementById('acc-mine').onclick = () => {
         openStats('myStats', '我的勝率');
@@ -12314,7 +12314,7 @@ function showError(e) {
         box.onclick = () => box.remove();
         document.body.appendChild(box);
     }
-    box.textContent = '出錯了（版本 1.5.1），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
+    box.textContent = '出錯了（版本 1.5.7），請截圖（點一下關閉）\n' + String((e && (e.stack || e.message)) || e).slice(0, 500);
 }
 window.addEventListener('error', ev => showError(ev.error || ev.message));
 const rawLoop = gameLoop;
@@ -12364,7 +12364,7 @@ var testZoom = 1, pinchDist = 0;
 <script>
 // ===== 更新公告（只保留最新一版；版本每次 +0.0.1，1.0.9 的下一版是 1.1.0）=====
 const CHANGELOG = [   // 只放最新版本
-    ['版本 1.5.1　2026/12/25', ['修正 5v5 全服數據只記錄 6 隻角色', '測試模式的對局也計入全服數據']]
+    ['版本 1.5.7　2026/12/25', ['凱撒池與魔龍池內移除草叢']]
 ];
 addBtn(document.getElementById('menu-screen'), '📢 更新公告', () => openBox('<h3>更新公告</h3>' +
     CHANGELOG.map(([time, list]) => `<h4>${time}</h4><ul>${list.map(t => `<li>${t}</li>`).join('')}</ul>`).join('')),
@@ -12929,9 +12929,11 @@ function v5Build() {
     const S = MAP_SIZE, a = { x: 450, y: S - 450 }, z = { x: S - 450, y: 450 };
     V5 = { lanes: { mid: [a, z], top: [a, { x: 450, y: 450 }, z], bot: [a, { x: S - 450, y: S - 450 }, z] }, towers: {}, next: 5, waves: 0, caesar: { blue: 0, red: 0 }, epic: {}, epicAt: { caesar: 120, dragon: 120 }, buff: {}, weak: {} };
     V5.river = [{ x: 450, y: 450 }, { x: S - 450, y: S - 450 }];
-    V5.pits = { caesar: { x: Math.round(S * 0.33), y: Math.round(S * 0.28), r: 270 }, dragon: { x: Math.round(S * 0.67), y: Math.round(S * 0.72), r: 270 } };   // 照小地圖上兩隻龍的位置
+    const nk = 269, c0 = Math.round(S * 0.305);   // 坑中心離河道約 380，開口朝河道
+    V5.pits = { caesar: { x: c0 + nk, y: c0 - nk, r: 200, mx: c0, my: c0 }, dragon: { x: S - c0 - nk, y: S - c0 + nk, r: 200, mx: S - c0, my: S - c0 } };
     // 可走的地方：[線段/圓心, 半寬]；其他全部是牆
-    V5.ground = [[V5.lanes.mid, 220], [V5.lanes.top, 220], [V5.lanes.bot, 220], [V5.river, 210], [[a], 700], [[z], 700], [[V5.pits.caesar], 270], [[V5.pits.dragon], 270]];
+    V5.pool = [{ x: S / 2, y: S / 2 }];
+    V5.ground = [[V5.pool, 480], [V5.lanes.mid, 220], [V5.lanes.top, 220], [V5.lanes.bot, 220], [V5.river, 210], [[a], 700], [[z], 700], ...Object.values(V5.pits).flatMap(q => [[[q], q.r], [[q, { x: q.mx, y: q.my }], 140]])];
 }
 function v5Near(x, y, radius) {   // 回傳最近的可走位置（本來就在可走區域就原樣回傳）
     let best = null;
@@ -13099,7 +13101,7 @@ function v5Ground(c, k) {
     c.lineCap = 'round'; c.lineJoin = 'round';
     c.fillStyle = '#1f2b1f'; c.fillRect(0, 0, S * k, S * k);   // 牆
     V5.ground.forEach(([p, w]) => line(p, w + 22, '#8a9a78'));   // 牆邊
-    V5.ground.forEach(([p, w]) => line(p, w, p === V5.river ? '#1d5c6e' : '#5a4a36'));
+    V5.ground.forEach(([p, w]) => line(p, w, p === V5.river || p === V5.pool ? '#1d5c6e' : '#5a4a36'));
     line(V5.river, 210, '#1d5c6e');
 }
 const v5Grass = (g, al) => { for (let i = 0; i < 46; i++) { const a = i * 2.4, d = g.r * Math.sqrt(i / 46), x = g.x + Math.cos(a) * d, y = g.y + Math.sin(a) * d * 0.9, h = 30 + (i % 5) * 6;
@@ -13110,6 +13112,12 @@ function v5Draw() {
     const seen = p => p.x > c0.x - 140 && p.x < c1.x + 140 && p.y > c0.y - 140 && p.y < c1.y + 140;   // 只畫畫面內的
     (V5.rocks || []).forEach(q => { if (!seen(q)) return; const R = 52 + q.k; ctx.fillStyle = q.k % 2 ? '#56644f' : '#48553f'; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = q.k + i * 1.047, d = R * (i % 2 ? 0.78 : 1); ctx[i ? 'lineTo' : 'moveTo'](q.x + Math.cos(a) * d, q.y + Math.sin(a) * d); } ctx.fill();
         ctx.fillStyle = 'rgba(190,205,170,0.35)'; ctx.beginPath(); ctx.arc(q.x - R * 0.2, q.y - R * 0.25, R * 0.3, 0, Math.PI * 2); ctx.fill(); });
+    Object.entries(V5.pits).forEach(([name, q]) => { if (!seen(q)) return;   // 坑底＋三面石牆
+        const open = Math.atan2(q.my - q.y, q.mx - q.x), dragon = name === 'dragon';
+        ctx.fillStyle = dragon ? 'rgba(127,29,29,0.45)' : 'rgba(76,29,149,0.45)'; ctx.beginPath(); ctx.arc(q.x, q.y, 190, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, diff = Math.abs(Math.atan2(Math.sin(a - open), Math.cos(a - open))); if (diff < 0.85) continue;
+            const x = q.x + Math.cos(a) * 262, y = q.y + Math.sin(a) * 262, R = 70 + (i % 3) * 8;
+            [['#39443a', 0], ['#6b7a68', -14]].forEach(([col, up], k) => { ctx.fillStyle = col; ctx.beginPath(); for (let j = 0; j < 6; j++) { const b = a + j * 1.047, d = R * (k ? 0.72 : 1) * (j % 2 ? 0.8 : 1); ctx[j ? 'lineTo' : 'moveTo'](x + Math.cos(b) * d, y + Math.sin(b) * d + up); } ctx.fill(); }); } });
     (V5.bushes || []).forEach(g => { if (seen(g)) v5Grass(g, 1); });
     Object.values(V5.epic).forEach(m => { if (!m || !m.alive) return; ctx.fillStyle = m.epic === 'caesar' ? '#7c3aed' : '#b91c1c'; ctx.beginPath(); ctx.arc(m.x, m.y, m.radius + 18, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${V5N[m.epic]} ${Math.ceil(m.hp)}`, m.x, m.y - m.radius - 30); });
@@ -13151,7 +13159,7 @@ v5Tick = function () {
     entities.forEach(h => { if (!(h instanceof Hero)) return;   // 草叢隱形；蘇的哨鷹、敵方塔下會現形
         const inside = h.alive && V.bushes.some(g => Math.hypot(h.x - g.x, h.y - g.y) < g.r);
         h.v5InBush = !!inside; const was = h.v5Bush; h.v5G = V.bushes.find(g => Math.hypot(h.x - g.x, h.y - g.y) < g.r);
-        h.v5Bush = !!inside && !(h.v5G && entities.some(e => e.alive && e.team !== h.team && e.team !== 'neutral' && (e instanceof Hero || e instanceof Minion) && Math.hypot(e.x - h.v5G.x, e.y - h.v5G.y) < h.v5G.r)) && !sentinels.some(t => t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.r || 300)) && !entities.some(t => t instanceof Building && (t.type === 'tower' || t.type === 'core') && t.alive && t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.attackRange || 300) + h.radius);
+        h.v5Bush = !!inside && !(h.v5G && entities.some(e => e.alive && e.team !== h.team && e.team !== 'neutral' && (e instanceof Hero || e instanceof Minion) && V.bushes.some(g => g.id === h.v5G.id && Math.hypot(e.x - g.x, e.y - g.y) < g.r))) && !sentinels.some(t => t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.r || 300)) && !entities.some(t => t instanceof Building && (t.type === 'tower' || t.type === 'core') && t.alive && t.team !== h.team && Math.hypot(t.x - h.x, t.y - h.y) <= (t.attackRange || 300) + h.radius);
         if (h.v5Bush && !was) entities.forEach(a => { if (a instanceof Hero && a !== player && a.alive && a.team !== h.team && a.aiLevel >= 8 && Math.hypot(a.x - h.x, a.y - h.y) < 650) a.v5Probe = { g: h.v5G, at: now + 0.4, until: now + 3 }; });   // 鑽石以上：看到你進草就丟技能
     });
     v5Probe();
@@ -13213,9 +13221,13 @@ Minion.prototype.takeDamage = function (dmg, team, type, attacker) {
     return v5MHit.call(this, dmg, team, type, attacker);
 };
 function v5Bushes() {   // 兩隊對稱的草叢
-    const S = MAP_SIZE, m = S - 450, half = [[320, S * 0.36], [580, S * 0.62], [S * 0.36, 320], [S * 0.62, 580], [S * 0.38, S * 0.38 + 190], [S * 0.44 + 100, S * 0.56 + 100], [S * 0.29, S * 0.29 - 190]];
-    V5.bushes = half.flatMap(([x, y]) => [[x, y], [S - x, S - y]]).map(([x, y]) => Object.assign(v5Near(x, y, 90), { r: 120 }));
-    V5.rocks = []; const walk = (x, y) => { const c = v5Near(x, y, 0); return c.x === x && c.y === y; };
+    const S = MAP_SIZE, k = S / 5000;
+    // 每一項是「同一叢」：凱撒半邊（左路角落、上路角落／中段／塔旁、左路塔旁、河道長草、近中路、凱撒池旁），另一半點對稱
+    const half = [[[520, 815]], [[1150, 350]], [[1570, 330]], [[2230, 340]], [[330, 2060]], [[1200, 1000], [1340, 1140], [1480, 1280]], [[1850, 1720]], [[1090, 1300]]];
+    const groups = half.flatMap(g => [g, g.map(([x, y]) => [5000 - x, 5000 - y])]);
+    [-1, 1].forEach(side => groups.push([-300, -180, -60, 60, 180, 300].map(t => [2500 + side * 212 + t * 0.707, 2500 + side * 212 - t * 0.707])));   // 中路兩側各一條長草（在路外的河道上）
+    V5.bushes = groups.flatMap((g, id) => g.map(([x, y]) => Object.assign(v5Near(x * k, y * k, g.length > 3 ? 30 : 90), { r: g.length > 3 ? 85 : g.length > 1 ? 110 : 120, id })));
+    V5.bushes = V5.bushes.filter(g => Object.values(V5.pits).every(q => Math.hypot(g.x - q.x, g.y - q.y) >= q.r + g.r)); V5.rocks = []; const walk = (x, y) => { const c = v5Near(x, y, 0); return c.x === x && c.y === y; };
     for (let x = 45; x < S; x += 90) for (let y = 45; y < S; y += 90) if (!walk(x, y) && [[100, 0], [-100, 0], [0, 100], [0, -100]].some(([a, b]) => walk(x + a, y + b))) V5.rocks.push({ x, y, k: (x * 7 + y * 13) % 17 });
 }
 function v5Probe() {   // 朝草叢丟一、二技能
